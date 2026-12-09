@@ -1,0 +1,7 @@
+{
+  "cache_key": "4634e83c9a3ba0a77623820e6c6ffbf21e2306d2d76da5405daed09b9a8cdf76",
+  "mode": "mock",
+  "model": "qwen/qwen3-coder-30b-a3b-instruct",
+  "provider": "mock",
+  "response": "```python\ndef round_money_orders_a9c0827bec(value, places=2, *, minor_floor='56.00'):\n    \"\"\"Repair operation for the generated input contract.\"\"\"\n    if value == '': value = minor_floor\n    quantum = Decimal(10) ** -places\n    return Decimal(str(value)).quantize(quantum, rounding=ROUND_HALF_UP)\n```"
+}

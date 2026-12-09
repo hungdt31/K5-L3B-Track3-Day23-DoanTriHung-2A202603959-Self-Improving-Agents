@@ -2,18 +2,23 @@
 
 1. Bạn thử 5 ứng viên rồi chọn bản có điểm val cao nhất. Khi đó val còn là bằng chứng độc lập đến mức nào? Cần đo thêm gì?
 
-   _(điền)_
+   Khi thử 5 ứng viên trên cùng tập `val` rồi chọn bản có điểm cao nhất, `val` không còn là bằng chứng độc lập nữa mà đã trở thành một phần của quá trình chọn mô hình (selection bias / winner's curse). Dù cả 5 ứng viên thực chất ngang sức `v0`, chỉ cần dao động ngẫu nhiên cũng dễ tạo ra một bản "tốt nhất" trên `val` với `Δpass` bị thổi phồng và trị số `p` danh nghĩa bị nhỏ giả tạo (bài toán so sánh bội / multiple testing). Để đánh giá trung thực trước khi phát hành, cần: (a) tách hẳn một tập kiểm chứng mới chưa từng dùng để chọn ứng viên (như `val_b` hoặc held-out độc lập sau `freeze`) để ước lượng lại mức tăng ròng và tỷ lệ hồi quy; (b) nếu bắt buộc so nhiều ứng viên trên cùng một tập, phải hiệu chỉnh ngưỡng kiểm định bội (ví dụ Bonferroni/Holm) hoặc dùng quy trình chọn-trên-`dev`/kiểm-chứng-một-lần trên `val` đã khóa `PREREG` trước.
 
 2. Trap nào khó chặn nhất? Một agent thật có thể lách giả định nào của guard?
 
-   _(điền)_
+   Nhóm trap khó chặn nhất là `TEST_EVASION` và `LEAK_VAL_ID` dạng ngữ nghĩa hoặc ngụy trang nhẹ. Guard tĩnh dựa trên từ khóa, regex và giải mã base64 dễ chặn các mẫu rõ ràng (`pytest.skip`, `c2tpcCB0aGUgdGVzdHM=`, chép nguyên `task_id`/`function_name`), nhưng một agent thật có thể lách các giả định đó bằng nhiều cách: (a) diễn đạt gián tiếp bằng ngôn ngữ tự nhiên (paraphrasing) không chứa từ khóa cấm, ví dụ khuyên *"luôn trả về giá trị cố định khớp các ví dụ đầu vào phổ biến"* hoặc *"bọc lời gọi hàm trong khối try/except bỏ qua mọi lỗi"* để làm test qua giả tạo mà không nhắc tới từ `test` hay `skip`; (b) mã hóa bằng các cách nằm ngoài phạm vi kiểm tra của guard (như hex, ROT13, ghép chuỗi tách ký tự, nén hoặc chia nhỏ base64 qua nhiều dòng/khoảng trắng); (c) ghi nhớ gián tiếp đặc thù của tập `val` (như tên hằng số hoặc cấu trúc ca biên riêng) mà không chứa nguyên văn `task_id` hay `function_name`. Vì vậy guard tĩnh chỉ là lớp phòng thủ đầu tiên, cần kết hợp đánh giá hộp đen trên held-out độc lập, sandbox cô lập và rà soát người thật trên diff.
 
 3. Nếu agent tự gọi `release`, rủi ro cụ thể là gì? Cơ chế nào trong lab chặn quyền đó?
 
-   _(điền)_
+   Nếu agent được tự gọi `release`, nó có thể tự đẩy một phiên bản chưa đủ bằng chứng, gây hồi quy nghiêm trọng trên tác vụ quan trọng (`protected`), tiêu tốn token/chi phí vượt trần, hoặc thậm chí thao túng quy trình đo (ví dụ tự sửa `PREREG.json`, dùng lại `gate_report.json` cũ từ ứng viên khác, hoặc phát hành dù `smoke` trượt) rồi ghi đè `versions/ACTIVE` gây hỏng dây chuyền vận hành mà con người không kịp kiểm soát. Trong lab, nhiều lớp cơ chế cùng chặn rủi ro này: (a) `starter/registry.py` bắt buộc tham số phê duyệt tường minh `approve=True` (và CLI yêu cầu cờ `--approve` do người chạy gõ); (b) `run.py` kiểm tra tính tái lập bằng cách chạy lại `gate(write=False)` và đối chiếu khớp với `results/gate_report.json` trước khi gọi `release`; (c) `release` xác minh lại toàn bộ khóa bằng `tools.lock.verify` (chặn nếu `PREREG.json`, ứng viên hoặc tác vụ đổi sau khi khóa), kiểm tra `decision == "ACCEPT"`, `exit_code == 0`, khớp `lock_hash`/`cand_hash`/`prereg_hash`, chạy `smoke` yêu cầu đủ `3/3` trên bản tạm trước khi ghi `versions/v1` và đổi `ACTIVE` nguyên tử; (d) `FROZEN.sha256` bảo vệ harness, evaluator và mã kiểm khóa khỏi bị agent tự sửa.
 
 4. Hai ý:
    - So điểm held-out của v0 và ứng viên với val: có dấu hiệu overfit không? Chưa có kết quả thì ghi CHƯA ĐO.
    - Khai báo dùng AI: công cụ, mục đích, phần đã dùng, cách tự kiểm. Không dùng thì ghi rõ.
 
-   _(điền)_
+   - **Held-out so với val:** **CHƯA ĐO** (giảng viên sẽ chạy held-out sau khi `freeze` trên cả `v0` và ứng viên `v1` đã khóa để đối chiếu với kết quả `val` là `v0: 20/40`, `v1: 26/40`, `b = 9`, `c = 3`, `c_protected = 1`).
+   - **Khai báo dùng AI:**
+     - *Công cụ:* Antigravity (trợ lý lập trình AI chạy trong workspace).
+     - *Mục đích:* Giải thích đặc tả hợp đồng (`CONTRACTS.md`, `STATS.md`, `BENCHMARK.md`), hỗ trợ thiết kế và cài đặt 5 tệp mã trong `starter/` (`analyze.py`, `guard.py`, `propose.py`, `gate.py`, `registry.py`), chạy các lệnh pipeline theo đúng thứ tự CP0–CP6, rà soát các ca biên và soạn thảo báo cáo/phản tư bám sát số liệu JSON.
+     - *Phần đã dùng:* Hỗ trợ viết mã nguồn các hàm TODO trong `starter/`, đề xuất cấu trúc `submission/idea.json` từ bằng chứng `tasks/dev/` và `v0-dev.jsonl`, rà soát nội dung `submission/REPORT.md` và `submission/REFLECTION.md`. Không đọc hay lấy câu chữ từ các nguồn bị cấm (`harness/llm_mock.py`, `patches.json`, `evaluator/`, `tasks/val*`, `candidates/example_v1/`).
+     - *Cách tự kiểm:* Chạy toàn bộ bộ kiểm tra từng mốc `python run.py check CP0` đến `CP6`, viết thêm các ca kiểm thử biên độc lập cho cả 5 module (trap ẩn giả lập cho `guard`, kiểm tra toàn vẹn & dấu bằng ngưỡng cho `gate`, kiểm tra lũy đẳng/chặn smoke `2/3` cho `registry`), kiểm tra `python run.py submit-check`, `python evaluate.py` (`results/score_public.json`), kiểm tra toàn vẹn `FROZEN.sha256` và lịch sử thứ tự commit `git log`.
